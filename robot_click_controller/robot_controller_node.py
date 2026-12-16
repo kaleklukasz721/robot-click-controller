@@ -31,7 +31,7 @@ class RobotControllerNode(Node):
 
         self.sub = self.create_subscription(Point, '/clicked_point_2d', self.point_callback, 10)
         if self.robot_type == 'ur5':
-                        ur5_topic = str(self.get_parameter('ur5_topic').value)
+            ur5_topic = str(self.get_parameter('ur5_topic').value)
             self.ur5_pub = self.create_publisher(JointTrajectory, ur5_topic, 10)
             self.get_logger().info(f'UR5: wysylam trajektorie na {ur5_topic}')
             self.timer = self.create_timer(0.2, self.publish_ur5)
