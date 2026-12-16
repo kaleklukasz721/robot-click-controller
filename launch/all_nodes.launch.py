@@ -1,9 +1,12 @@
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, ExecuteProcess, RegisterEventHandler, TimerAction
+from launch.actions import (DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription,
+                            RegisterEventHandler, TimerAction)
 from launch.conditions import IfCondition, UnlessCondition
 from launch.event_handlers import OnProcessExit
-from launch.substitutions import LaunchConfiguration, PythonExpression
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration, PathJoinSubstitution, PythonExpression
 from launch_ros.actions import Node
+from launch_ros.substitutions import FindPackageShare
 
 
 def generate_launch_description():
@@ -11,6 +14,23 @@ def generate_launch_description():
         'robot_type',
         default_value='turtlebot',
         description='Typ robota (turtlebot lub ur5)',
+    )
+
+    # Argumenty dla UR5 (domyslnie: symulacja bez prawdziwego robota)
+    ur5_fake_arg = DeclareLaunchArgument(
+        'use_fake_hardware',
+        default_value='true',
+        description='UR5: true = symulacja (fake hardware), false = prawdziwy robot',
+    )
+    ur5_ip_arg = DeclareLaunchArgument(
+        'robot_ip',
+        default_value='yyy.yyy.yyy.yyy',
+        description='UR5: adres IP prawdziwego robota (przy fake hardware bez znaczenia)',
+    )
+    ur5_controller_arg = DeclareLaunchArgument(
+        'ur5_controller',
+        default_value='joint_trajectory_controller',
+        description='UR5: kontroler ramienia (na prawdziwym robocie: scaled_joint_trajectory_controller)',
     )
 
     is_turtlebot = IfCondition(
@@ -93,7 +113,22 @@ def generate_launch_description():
         condition=is_turtlebot,
     )
 
-    # Fallback dla trybu ur5 (uruchamia okno klikania i kontroler bez Gazebo)
+    # Tryb UR5, KROK 1: sterownik UR5 (ros2_control + kontrolery + RViz)
+    ur5_driver = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            PathJoinSubstitution([FindPackageShare('ur_robot_driver'), 'launch', 'ur_control.launch.py'])
+        ),
+        launch_arguments={
+            'ur_type': 'ur5',
+            'robot_ip': LaunchConfiguration('robot_ip'),
+            'use_fake_hardware': LaunchConfiguration('use_fake_hardware'),
+            'initial_joint_controller': LaunchConfiguration('ur5_controller'),
+            'launch_rviz': 'true',
+        }.items(),
+        condition=not_turtlebot,
+    )
+
+    # Tryb UR5, KROK 2: okno klikania i kontroler (startuja kilka sekund po sterowniku)
     ur5_click_node = Node(
         package='robot_click_controller',
         executable='click_window_node',
@@ -106,15 +141,27 @@ def generate_launch_description():
         executable='robot_controller_node',
         name='robot_controller_node',
         output='screen',
-        parameters=[{'robot_type': LaunchConfiguration('robot_type')}],
+        parameters=[{
+            'robot_type': LaunchConfiguration('robot_type'),
+            # np. /joint_trajectory_controller/joint_trajectory
+            'ur5_topic': ['/', LaunchConfiguration('ur5_controller'), '/joint_trajectory'],
+        }],
+        condition=not_turtlebot,
+    )
+    ur5_nodes_delayed = TimerAction(
+        period=6.0,
+        actions=[ur5_click_node, ur5_controller_node],
         condition=not_turtlebot,
     )
 
     return LaunchDescription([
         robot_type_arg,
+        ur5_fake_arg,
+        ur5_ip_arg,
+        ur5_controller_arg,
         gazebo_sim,
         spawn_robot,
         start_ui_after_spawn,
-        ur5_click_node,
-        ur5_controller_node,
+        ur5_driver,
+        ur5_nodes_delayed,
     ])
