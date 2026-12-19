@@ -22,7 +22,7 @@ Kliknięcie **poniżej** środkowej linii:
 |---|---|
 | `click_window_node` | Okno OpenCV `robot_control_ui`. Po kliknięciu publikuje współrzędne kliknięcia na `/clicked_point_2d` (`geometry_msgs/Point`). |
 | `robot_controller_node` | Odbiera kliknięcia i steruje robotem: TurtleBot3 przez `/cmd_vel` (`geometry_msgs/Twist`), UR5 przez `<kontroler>/joint_trajectory` (`trajectory_msgs/JointTrajectory`). |
-| `launch/all_nodes.launch.py` | Uruchamia **wszystko jednym poleceniem** (symulator / sterownik robota + oba węzły). |
+| `launch/all_nodes.launch.py` | Uruchamia **wszystko jednym poleceniem** (symulator / sterownik robota + oba węzły + podgląd komend). |
 | `launch/teleop_launch.py` | Uruchamia tylko oba węzły (symulator / sterownik trzeba odpalić osobno). |
 | `config/params.yaml` | Przykładowe parametry węzłów. |
 
@@ -79,7 +79,7 @@ Kolejność startu:
 
 > Pierwsze uruchomienie Gazebo może trwać 1–2 minuty. Klikaj w okno dopiero, gdy robot pojawi się w symulacji.
 
-### UR5 (symulacja, bez prawdziwego robota)
+### UR5 (symulacja w RViz)
 
 ~~~bash
 ros2 launch robot_click_controller all_nodes.launch.py robot_type:=ur5
@@ -87,29 +87,16 @@ ros2 launch robot_click_controller all_nodes.launch.py robot_type:=ur5
 
 Kolejność startu:
 1. Uruchamia się sterownik UR5 (`ur_robot_driver`) w trybie `use_fake_hardware` razem z **RViz**.
-2. Po ok. 6 s otwiera się okno **`robot_control_ui`** i węzeł sterujący.
+2. Po ok. 6 s otwiera się okno **`robot_control_ui`**, węzeł sterujący oraz podgląd trajektorii w terminalu.
 
 Komendy są wysyłane na `/joint_trajectory_controller/joint_trajectory`, ponieważ kontroler `scaled_joint_trajectory_controller` nie działa w trybie fake hardware.
-
-### UR5 (prawdziwy robot)
-
-Adres IP robota można odczytać na panelu (zakładka *About*). Na panelu trzeba uruchomić program z `External Control`.
-
-~~~bash
-ros2 launch robot_click_controller all_nodes.launch.py robot_type:=ur5 \
-  use_fake_hardware:=false robot_ip:=<IP_ROBOTA> \
-  ur5_controller:=scaled_joint_trajectory_controller
-~~~
-
-Wtedy komendy trafiają na `/scaled_joint_trajectory_controller/joint_trajectory`.
 
 ### Argumenty `all_nodes.launch.py`
 
 | Argument | Domyślnie | Opis |
 |---|---|---|
 | `robot_type` | `turtlebot` | `turtlebot` lub `ur5` |
-| `use_fake_hardware` | `true` | UR5: symulacja (`true`) lub prawdziwy robot (`false`) |
-| `robot_ip` | `yyy.yyy.yyy.yyy` | UR5: adres IP robota (przy symulacji bez znaczenia) |
+| `use_fake_hardware` | `true` | UR5: tryb symulacji (fake hardware) |
 | `ur5_controller` | `joint_trajectory_controller` | UR5: kontroler ramienia |
 
 ---
