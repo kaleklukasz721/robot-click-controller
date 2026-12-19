@@ -143,14 +143,27 @@ def generate_launch_description():
         output='screen',
         parameters=[{
             'robot_type': LaunchConfiguration('robot_type'),
-            # np. /joint_trajectory_controller/joint_trajectory
             'ur5_topic': ['/', LaunchConfiguration('ur5_controller'), '/joint_trajectory'],
         }],
         condition=not_turtlebot,
     )
+
+    # Tryb UR5, KROK 3: podglad wysylanych trajektorii w terminalu (co 5. wiadomosc)
+    ur5_traj_monitor = ExecuteProcess(
+        cmd=[
+            'bash', '-lc',
+            [
+                'source /opt/ros/humble/setup.bash && ros2 topic echo /',
+                LaunchConfiguration('ur5_controller'),
+                "/joint_trajectory | awk '/^---$/{c++} c%5==0 {print; fflush()}'",
+            ],
+        ],
+        output='screen',
+    )
+
     ur5_nodes_delayed = TimerAction(
         period=6.0,
-        actions=[ur5_click_node, ur5_controller_node],
+        actions=[ur5_click_node, ur5_controller_node, ur5_traj_monitor],
         condition=not_turtlebot,
     )
 
